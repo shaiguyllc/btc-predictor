@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BTC Predictor — Mock Trade Dashboard</title>
+<style>
+  :root {
+    --bg:      #0a0a0f;
+    --card:    #12121a;
+    --border:  #1e1e2e;
+    --text:    #e2e2f0;
+    --muted:   #6b6b8a;
+    --green:   #00d97e;
+    --red:     #ff4d6d;
+    --amber:   #f5a623;
+    --blue:    #4d9fff;
+    --purple:  #9b6dff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon { font-size: 32px; }
+  .logo-text h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .logo-text p  { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .header-right { text-align: right; }
+  .live-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(0,217,126,0.12); color: var(--green);
+    border: 1px solid rgba(0,217,126,0.25);
+    border-radius: 20px; padding: 4px 12px; font-size: 12px; font-weight: 600;
+  }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  #clock { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+  /* ── Stats Row ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+  }
+  .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 8px; }
+  .stat-value { font-size: 32px; font-weight: 800; letter-spacing: -1px; }
+  .stat-sub   { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .win-rate-card { border-color: rgba(0,217,126,0.3); background: rgba(0,217,126,0.05); }
+  .green { color: var(--green); }
+  .red   { color: var(--red); }
+  .amber { color: var(--amber); }
+  .blue  { color: var(--blue); }
+
+  /* ── Win Rate Ring ── */
+  .ring-wrap { display: flex; align-items: center; gap: 16px; }
+  .ring-svg { flex-shrink: 0; }
+  .ring-text { text-align: left; }
+
+  /* ── Current Trade ── */
+  .section-title {
+    font-size: 13px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted); margin-bottom: 14px; font-weight: 600;
+  }
+  .current-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+  .current-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+  .current-prediction {
+    display: flex; align-items: center; gap: 14px;
+  }
+  .pred-arrow {
+    width: 56px; height: 56px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px;
+  }
+  .pred-arrow.up   { background: rgba(0,217,126,0.15); color: var(--green); }
+  .pred-arrow.down { background: rgba(255,77,109,0.15); color: var(--red); }
+  .pred-arrow.none { background: var(--border); color: var(--muted); }
+  .pred-label { font-size: 24px; font-weight: 800; }
+  .pred-conf  { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .pred-price { font-size: 13px; color: var(--muted); }
+
+  /* ── Signal Bars ── */
+  .signals-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px; margin-top: 18px;
+  }
+  .signal-bar {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .signal-name { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin-bottom: 8px; }
+  .signal-score-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .signal-score { font-size: 15px; font-weight: 700; }
+  .signal-weight { font-size: 11px; color: var(--muted); }
+  .bar-track { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .bar-fill  { height: 100%; border-radius: 2px; transition: width 0.6s ease; }
+
+  /* ── Trade History ── */
+  .history-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .history-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    padding: 10px 16px; text-align: left;
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border);
+  }
+  td { padding: 14px 16px; font-size: 13px; border-bottom: 1px solid rgba(30,30,46,0.5); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;
+  }
+  .badge-win     { background: rgba(0,217,126,0.15);  color: var(--green); }
+  .badge-loss    { background: rgba(255,77,109,0.15); color: var(--red); }
+  .badge-pending { background: rgba(245,166,35,0.15); color: var(--amber); }
+
+  .dir-up   { color: var(--green); font-weight: 600; }
+  .dir-down { color: var(--red);   font-weight: 600; }
+
+  /* ── Footer ── */
+  footer {
+    margin-top: 24px; text-align: center;
+    font-size: 12px; color: var(--muted);
+    padding-top: 16px; border-top: 1px solid var(--border);
+  }
+
+  /* ── Empty State ── */
+  .empty {
+    padding: 48px 20px; text-align: center;
+    color: var(--muted); font-size: 14px;
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+
+  /* ── Progress Bar ── */
+  .progress-wrap { margin-bottom: 20px; }
+  .progress-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .progress-track { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .progress-fill  { height: 100%; background: linear-gradient(90deg, var(--purple), var(--blue)); border-radius: 3px; transition: width 0.6s ease; }
+
+  @media (max-width: 640px) {
+    body { padding: 12px; }
+    .stat-value { font-size: 24px; }
+    th, td { padding: 8px 10px; font-size: 12px; }
+    /* header: stack polymarket button below logo */
+    header { flex-wrap: wrap; gap: 10px; }
+    .header-right { flex-wrap: wrap; gap: 8px; width: 100%; }
+    .header-right a { width: 100%; justify-content: center; }
+    /* history-header: stack label+button above count */
+    .history-header { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .history-header > div { flex-wrap: wrap; gap: 8px; }
+    .history-header > span, .history-header > div + span { align-self: flex-start; }
+    /* prevent horizontal overflow in tables */
+    table { font-size: 11px; }
+    .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">₿</div>
+    <div class="logo-text">
+      <h1>BTC Predictor</h1>
+      <p>Mock Trade Dashboard · Stack A · 5-min windows</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <a href="https://polymarket.com/event/btc-updown-5m-1774233300" target="_blank"
+       style="display:flex; align-items:center; gap:7px; background:rgba(155,109,255,0.15); border:1px solid rgba(155,109,255,0.4); border-radius:8px; padding:6px 13px; font-size:12px; font-weight:700; color:#9b6dff; text-decoration:none; transition:background 0.2s;"
+       onmouseover="this.style.background='rgba(155,109,255,0.28)'" onmouseout="this.style.background='rgba(155,109,255,0.15)'">
+      <span style="font-size:14px;">🎯</span> Trade Live on Polymarket
+    </a>
+    <div class="live-badge"><div class="live-dot"></div> LIVE</div>
+    <div id="clock">Loading...</div>
+  </div>
+</header>
+
+<!-- ── Live BTC Price Chart ── -->
+<div style="background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:24px;">
+  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+    <div>
+      <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted);">Live BTC / USD</div>
+      <div style="display:flex; align-items:baseline; gap:10px; margin-top:4px;">
+        <span id="chart-price" style="font-size:28px; font-weight:800; letter-spacing:-1px;">—</span>
+        <span id="chart-change" style="font-size:13px; font-weight:600;"></span>
+      </div>
+    </div>
+    <div style="font-size:11px; color:var(--muted); text-align:right;">
+      60-min candles · trades marked<br>
+      <span id="chart-updated" style="color:var(--muted);">updating...</span>
+    </div>
+  </div>
+  <canvas id="btcChart" style="width:100%; height:200px;"></canvas>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     POLYMARKET SIMULATION SECTION
+══════════════════════════════════════════════════════════════════ -->
+<div style="margin-top:36px; padding-top:28px; border-top: 2px solid rgba(155,109,255,0.3);">
+
+  <div style="display:flex; align-items:center; gap:12px; margin-bottom:20px;">
+    <div style="background:rgba(155,109,255,0.15); border:1px solid rgba(155,109,255,0.3); border-radius:10px; padding:8px 14px; font-size:13px; font-weight:700; color:var(--purple);">🎯 Polymarket Simulation</div>
+    <div style="font-size:12px; color:var(--muted);">$1,000 starting balance · 10–20% per trade · Stop-loss at $600</div>
+  </div>
+
+  <!-- Bankroll stats -->
+  <div class="stats-grid" style="margin-bottom:20px;">
+    <div class="stat-card" style="border-color:rgba(155,109,255,0.3); background:rgba(155,109,255,0.05);">
+      <div class="stat-label">Current Balance</div>
+      <div class="stat-value" id="pm-balance" style="color:var(--purple);">$1,000.00</div>
+      <div class="stat-sub" id="pm-pl">P&amp;L: $0.00</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Win Rate</div>
+      <div class="stat-value green" id="pm-winrate">—</div>
+      <div class="stat-sub" id="pm-wl">W/L — / —</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Wagered</div>
+      <div class="stat-value amber" id="pm-wagered">$0.00</div>
+      <div class="stat-sub">across all bets</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">ROI</div>
+      <div class="stat-value" id="pm-roi">0%</div>
+      <div class="stat-sub">return on $1,000</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Status</div>
+      <div class="stat-value blue" id="pm-status" style="font-size:18px; margin-top:6px;">Waiting</div>
+      <div class="stat-sub" id="pm-trades-done">0 of 30 trades</div>
+    </div>
+  </div>
+
+  <!-- Balance bar -->
+  <div class="progress-wrap">
+    <div class="progress-label">
+      <span>Balance Progress (Stop-loss: $600)</span>
+      <span id="pm-balance-label">$1,000.00 / $1,000.00 start</span>
+    </div>
+    <div class="progress-track" style="height:10px;">
+      <div id="pm-balance-bar" style="height:100%; width:100%; background:linear-gradient(90deg,var(--green),var(--purple)); border-radius:5px; transition:width 0.6s ease, background 0.6s ease;"></div>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:4px;">
+      <span>$600 stop-loss</span><span>$1,000 start</span><span id="pm-proj">—</span>
+    </div>
+  </div>
+
+  <!-- Polymarket Trade Table -->
+  <div class="history-card">
+    <div class="history-header">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <span style="font-size:14px; font-weight:600; color:var(--purple);">Polymarket Trade Log</span>
+        <a id="pm-live-link" href="https://polymarket.com/event/btc-updown-5m-1774233300" target="_blank"
+           style="font-size:11px; font-weight:600; padding:3px 10px; border-radius:6px; background:rgba(155,109,255,0.15); border:1px solid rgba(155,109,255,0.3); color:var(--purple); text-decoration:none; transition:background 0.2s;"
+           onmouseover="this.style.background='rgba(155,109,255,0.3)'" onmouseout="this.style.background='rgba(155,109,255,0.15)'">
+          ↗ Trade Live on Polymarket
+        </a>
+      </div>
+      <span id="pm-count" style="font-size:12px; color:var(--muted);">awaiting first trade</span>
+    </div>
+    <div id="pm-table-wrap">
+      <div class="empty">
+        <div class="empty-icon">🎯</div>
+        <div>Polymarket session starts at 1:35 AM ET</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Trade History — Polymarket Session -->
+<div style="margin-top:28px;">
+  <div class="section-title">Trade History — Polymarket Session</div>
+  <div class="history-card">
+    <div class="history-header">
+      <span style="font-size:14px; font-weight:600;">All Polymarket Trades</span>
+      <span id="history-count" style="font-size:12px; color:var(--muted);">0 records</span>
+    </div>
+    <div id="trade-table-wrap">
+      <div class="empty">
+        <div class="empty-icon">📋</div>
+        <div>Waiting for first Polymarket window...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Auto-refreshes every 10 seconds · Stack A: Kraken + Technicals + Reddit + News (all free) · No real money involved
+</footer>
+
+<script>
+const API = 'http://localhost:8765/api/trades';
+
+function formatTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+}
+
+function formatPrice(p) {
+  if (!p) return '—';
+  return '$' + Number(p).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function signalBar(name, score, weight) {
+  const pct = Math.abs(score) * 100;
+  const color = score > 0.1 ? 'var(--green)' : score < -0.1 ? 'var(--red)' : 'var(--muted)';
+  const label = score > 0.1 ? '▲ UP' : score < -0.1 ? '▼ DOWN' : '─ NEUTRAL';
+  const labelColor = score > 0.1 ? 'green' : score < -0.1 ? 'red' : '';
+  return `
+    <div class="signal-bar">
+      <div class="signal-name">${name}</div>
+      <div class="signal-score-row">
+        <span class="signal-score ${labelColor}">${label}</span>
+        <span class="signal-weight">${Math.round(weight*100)}%</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${pct}%; background:${color};"></div>
+      </div>
+    </div>`;
+}
+
+function renderCurrentTrade(trade) {
+  if (!trade) {
+    document.getElementById('current-card').innerHTML = `
+      <div class="empty"><div class="empty-icon">🔍</div><div>Waiting for first prediction...</div></div>`;
+    return;
+  }
+
+  const dir = trade.direction;
+  const arrowClass = dir === 'UP' ? 'up' : 'down';
+  const arrowIcon  = dir === 'UP' ? '▲' : '▼';
+  const dirColor   = dir === 'UP' ? 'green' : 'red';
+
+  let statusBadge = '';
+  if (trade.status === 'PENDING') {
+    statusBadge = `<span class="badge badge-pending">⏳ PENDING</span>`;
+  } else if (trade.result === 'WIN') {
+    statusBadge = `<span class="badge badge-win">✅ WIN</span>`;
+  } else if (trade.result === 'LOSS') {
+    statusBadge = `<span class="badge badge-loss">❌ LOSS</span>`;
+  }
+
+  let signalHTML = '';
+  if (trade.signals) {
+    for (const [name, sig] of Object.entries(trade.signals)) {
+      signalHTML += signalBar(name, sig.score, sig.weight);
+    }
+  }
+
+  let exitHTML = '';
+  if (trade.status === 'COMPLETE') {
+    const chg = trade.price_change;
+    const chgPct = trade.price_change_pct;
+    const chgColor = chg >= 0 ? 'green' : 'red';
+    exitHTML = `
+      <div style="text-align:right;">
+        <div style="font-size:12px; color:var(--muted);">Exit Price</div>
+        <div style="font-size:18px; font-weight:700;">${formatPrice(trade.exit_price)}</div>
+        <div class="${chgColor}" style="font-size:13px;">${chg >= 0 ? '+' : ''}${chgPct?.toFixed(3)}%</div>
+      </div>`;
+  }
+
+  document.getElementById('current-card').innerHTML = `
+    <div class="current-inner">
+      <div class="current-prediction">
+        <div class="pred-arrow ${arrowClass}">${arrowIcon}</div>
+        <div>
+          <div class="pred-label ${dirColor}">${dir}</div>
+          <div class="pred-conf">Confidence: ${trade.confidence}%  ·  Trade #${trade.number}</div>
+          <div class="pred-price">Entry: ${formatPrice(trade.entry_price)} · ${formatTime(trade.timestamp)}</div>
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:12px;">
+        ${statusBadge}
+        ${exitHTML}
+      </div>
+    </div>
+    <div class="signals-grid">${signalHTML}</div>`;
+}
+
+function renderTable(trades) {
+  if (!trades || trades.length === 0) {
+    document.getElementById('trade-table-wrap').innerHTML = `
+      <div class="empty"><div class="empty-icon">📋</div><div>Waiting for first Polymarket window...</div></div>`;
+    document.getElementById('history-count').textContent = '0 records';
+    return;
+  }
+
+  const sorted = [...trades].reverse();
+  document.getElementById('history-count').textContent = `${trades.length} records`;
+
+  let rows = sorted.map(t => {
+    let resultBadge = '';
+    if (t.status === 'PENDING')       resultBadge = `<span class="badge badge-pending">⏳ Live</span>`;
+    else if (t.result === 'WIN')      resultBadge = `<span class="badge badge-win">✅ Win</span>`;
+    else if (t.result === 'LOSS')     resultBadge = `<span class="badge badge-loss">❌ Loss</span>`;
+    else if (t.result === 'SKIP')     resultBadge = `<span class="badge" style="background:rgba(107,107,138,0.2);color:var(--muted);">⏭ Skipped</span>`;
+
+    const dirClass = t.direction === 'UP' ? 'dir-up' : 'dir-down';
+    const dirIcon  = t.direction === 'UP' ? '▲' : '▼';
+
+    // Window time (use window_open if available, else timestamp)
+    const windowTime = t.window_open ? formatTime(t.window_open) : formatTime(t.timestamp);
+    const windowClose = t.window_close ? formatTime(t.window_close) : '—';
+
+    const bet = t.bet_size > 0 ? `<span style="color:var(--amber);">$${t.bet_size.toFixed(2)}</span>` : `<span style="color:var(--muted);">—</span>`;
+
+    let pnlCell = '—';
+    if (t.pnl != null && t.pnl !== 0) {
+      const cls = t.pnl >= 0 ? 'green' : 'red';
+      pnlCell = `<span class="${cls}">${t.pnl >= 0 ? '+' : ''}$${t.pnl.toFixed(2)}</span>`;
+    }
+
+    const balAfter = t.balance_after != null ? `<span style="color:var(--blue);">$${t.balance_after.toFixed(2)}</span>` : '—';
+
+    let chgCell = '—';
+    if (t.price_change_pct != null) {
+      const c = t.price_change_pct;
+      chgCell = `<span class="${c >= 0 ? 'green' : 'red'}">${c >= 0 ? '+' : ''}${c.toFixed(3)}%</span>`;
+    }
+
+    const flagIcon = t.conflict_flag === 'RISKY' ? ' ⚠️' : t.conflict_flag === 'SKIP' ? ' 🚫' : '';
+
+    return `<tr>
+      <td style="color:var(--muted); font-weight:600;">#${t.number}</td>
+      <td style="font-size:12px;">${windowTime}<br><span style="color:var(--muted);">→ ${windowClose}</span></td>
+      <td>${formatPrice(t.entry_price)}</td>
+      <td><span class="${dirClass}">${dirIcon} ${t.direction}</span>${flagIcon}</td>
+      <td style="color:var(--muted);">${t.confidence}%</td>
+      <td>${bet}</td>
+      <td>${formatPrice(t.exit_price)}</td>
+      <td>${chgCell}</td>
+      <td>${pnlCell}</td>
+      <td>${balAfter}</td>
+      <td>${resultBadge}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('trade-table-wrap').innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Window</th><th>Entry</th><th>Predict</th>
+          <th>Conf</th><th>Bet</th><th>Exit</th><th>Move</th><th>P&amp;L</th><th>Balance</th><th>Result</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+function updateStats(stats) {
+  document.getElementById('stat-winrate').textContent = stats.win_rate + '%';
+  document.getElementById('stat-total').textContent   = stats.completed;
+  document.getElementById('stat-wins').textContent    = stats.wins;
+  document.getElementById('stat-losses').textContent  = stats.losses;
+  document.getElementById('stat-pending').textContent = stats.pending;
+  document.getElementById('stat-target').textContent  = `of ${stats.target} mock trades`;
+
+  const ratio = stats.wins + stats.losses > 0
+    ? `W/L  ${stats.wins} / ${stats.losses}`
+    : 'W/L  — / —';
+  document.getElementById('stat-wl-ratio').textContent = ratio;
+
+  const streak = stats.streak_type
+    ? `${stats.streak}x ${stats.streak_type === 'WIN' ? '✅' : '❌'} streak`
+    : 'No streak yet';
+  document.getElementById('stat-streak').textContent = streak;
+
+  // Ring
+  const pct = stats.win_rate / 100;
+  const circumference = 213.6;
+  const offset = circumference - (circumference * pct);
+  document.getElementById('ring-fill').style.strokeDashoffset = offset;
+  document.getElementById('ring-fill').style.stroke = pct >= 0.65 ? '#00d97e' : pct >= 0.5 ? '#f5a623' : '#ff4d6d';
+  document.getElementById('ring-label').textContent = stats.win_rate + '%';
+
+  // Progress
+  const prog = (stats.completed / stats.target) * 100;
+  document.getElementById('progress-fill').style.width = prog + '%';
+  document.getElementById('progress-text').textContent = `${stats.completed} / ${stats.target} complete`;
+}
+
+async function refresh() {
+  try {
+    const res  = await fetch(API + '?t=' + Date.now());
+    const data = await res.json();
+    const { trades, stats } = data;
+
+    window._mockTrades = trades;
+  } catch(e) {
+    console.warn('API not ready yet:', e.message);
+  }
+}
+
+// ── Polymarket Section ────────────────────────────────────────────────────────
+const PM_API = 'http://localhost:8765/api/polymarket';
+
+async function refreshPolymarket() {
+  try {
+    const res  = await fetch(PM_API + '?t=' + Date.now());
+    const data = await res.json();
+    const trades    = data.trades || [];
+    window._pmTrades = trades;
+    renderTable(trades);  // drive the trade history table from Polymarket data
+    const balance   = data.balance || 100;
+    const startBal  = data.starting_balance || 1000;
+    const completed = trades.filter(t => t.status === 'COMPLETE');
+    const wins      = completed.filter(t => t.result === 'WIN');
+    const losses    = completed.filter(t => t.result === 'LOSS');
+    const pending   = trades.filter(t => t.status === 'PENDING');
+    const pl        = balance - startBal;
+    const roi       = (pl / startBal) * 100;
+    const wagered   = completed.reduce((s, t) => s + (t.bet_size || 0), 0);
+    const wr        = completed.length > 0 ? Math.round(wins.length / completed.length * 100) : 0;
+
+    // Stats
+    const plSign = pl >= 0 ? '+' : '';
+    const plColor = pl >= 0 ? 'var(--green)' : 'var(--red)';
+    document.getElementById('pm-balance').textContent  = '$' + balance.toFixed(2);
+    document.getElementById('pm-balance').style.color  = plColor;
+    document.getElementById('pm-pl').textContent       = `P&L: ${plSign}$${pl.toFixed(2)}`;
+    document.getElementById('pm-winrate').textContent  = completed.length > 0 ? wr + '%' : '—';
+    document.getElementById('pm-wl').textContent       = `W/L  ${wins.length} / ${losses.length}`;
+    document.getElementById('pm-wagered').textContent  = '$' + wagered.toFixed(2);
+
+    const roiEl = document.getElementById('pm-roi');
+    roiEl.textContent  = (pl >= 0 ? '+' : '') + roi.toFixed(1) + '%';
+    roiEl.style.color  = pl >= 0 ? 'var(--green)' : 'var(--red)';
+
+    // Status
+    let statusText = 'Waiting';
+    if (pending.length > 0) statusText = 'Live ⏳';
+    else if (completed.length >= 50) statusText = 'Done ✅';
+    else if (completed.length > 0) statusText = 'Running';
+    else if (balance < 600) statusText = 'Stopped ⛔';
+    document.getElementById('pm-status').textContent = statusText;
+    document.getElementById('pm-trades-done').textContent = `${trades.length} of 50 trades`;
+
+    // Balance bar
+    const balPct = Math.max(0, Math.min(100, (balance / startBal) * 100));
+    const barEl = document.getElementById('pm-balance-bar');
+    barEl.style.width = balPct + '%';
+    barEl.style.background = balance >= startBal       ? 'linear-gradient(90deg,var(--green),var(--purple))' :
+                              balance >= startBal * 0.8 ? 'linear-gradient(90deg,var(--amber),var(--purple))' :
+                                                          'linear-gradient(90deg,var(--red),var(--amber))';
+    document.getElementById('pm-balance-label').textContent = `$${balance.toFixed(2)} / $${startBal.toFixed(2)} start`;
+
+    // Projected end
+    if (completed.length > 0) {
+      const avgPerTrade = pl / completed.length;
+      const proj = startBal + avgPerTrade * 50;
+      document.getElementById('pm-proj').textContent = `Projected 50-trade end: $${proj.toFixed(2)}`;
+    }
+
+    // Table
+    if (trades.length === 0) {
+      document.getElementById('pm-table-wrap').innerHTML = `
+        <div class="empty"><div class="empty-icon">🎯</div><div>Waiting for next Polymarket window...</div></div>`;
+      document.getElementById('pm-count').textContent = 'awaiting first trade...';
+      return;
+    }
+
+    document.getElementById('pm-count').textContent = `${trades.length} trades logged`;
+
+    const rows = [...trades].reverse().map(t => {
+      let badge = '';
+      if (t.status === 'PENDING')      badge = `<span class="badge badge-pending">⏳ Live</span>`;
+      else if (t.result === 'WIN')    badge = `<span class="badge badge-win">✅ Win</span>`;
+      else if (t.result === 'LOSS')   badge = `<span class="badge badge-loss">❌ Loss</span>`;
+      else if (t.result === 'SKIP')   badge = `<span class="badge" style="background:#2a2a45;color:#6b6b8a;">🚫 Skip</span>`;
+      else if (t.result === 'WATCH')  badge = `<span class="badge" style="background:#1a1a2e;color:#4a4a6a;">👁 Watch</span>`;
+
+      const dirClass = t.direction === 'UP' ? 'dir-up' : 'dir-down';
+      const dirIcon  = t.direction === 'UP' ? '▲' : '▼';
+      const bet      = t.bet_size ? '$' + t.bet_size.toFixed(2) : '—';
+
+      let pnlCell = '—';
+      if (t.pnl != null) {
+        const cls = t.pnl >= 0 ? 'green' : 'red';
+        pnlCell = `<span class="${cls}">${t.pnl >= 0 ? '+' : ''}$${t.pnl.toFixed(2)}</span>`;
+      }
+
+      const balAfter = t.balance_after ? `$${t.balance_after.toFixed(2)}` : '—';
+
+      return `<tr>
+        <td style="color:var(--muted); font-weight:600;">#${t.number}</td>
+        <td>${formatTime(t.timestamp)}</td>
+        <td>${formatPrice(t.entry_price)}</td>
+        <td><span class="${dirClass}">${dirIcon} ${t.direction}</span></td>
+        <td style="color:var(--amber);">${bet}</td>
+        <td>${t.confidence}%</td>
+        <td>${pnlCell}</td>
+        <td style="color:var(--blue);">${balAfter}</td>
+        <td>${badge}</td>
+      </tr>`;
+    }).join('');
+
+    document.getElementById('pm-table-wrap').innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Time</th><th>BTC Entry</th><th>Predict</th>
+            <th>Bet</th><th>Conf</th><th>P&amp;L</th><th>Balance</th><th>Result</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  } catch(e) {
+    console.warn('PM API not ready:', e.message);
+  }
+}
+
+// Clock
+function updateClock() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString();
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── BTC Price Chart ──────────────────────────────────────────────────────────
+let btcChart = null;
+let allTradesForChart = [];
+
+function buildChart(candles, trades) {
+  const canvas = document.getElementById('btcChart');
+  const ctx = canvas.getContext('2d');
+  canvas.width  = canvas.offsetWidth  * window.devicePixelRatio;
+  canvas.height = 200 * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = canvas.offsetWidth;
+  const H = 200;
+  ctx.clearRect(0, 0, W, H);
+
+  if (!candles || candles.length < 2) {
+    ctx.fillStyle = '#6b6b8a';
+    ctx.font = '13px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Loading price data...', W/2, H/2);
+    return;
+  }
+
+  const prices = candles.map(c => c.c);
+  const times  = candles.map(c => new Date(c.t));
+  const minP = Math.min(...prices) * 0.9998;
+  const maxP = Math.max(...prices) * 1.0002;
+  const range = maxP - minP;
+
+  const PAD_L = 72, PAD_R = 12, PAD_T = 16, PAD_B = 28;
+  const chartW = W - PAD_L - PAD_R;
+  const chartH = H - PAD_T - PAD_B;
+
+  const toX = i => PAD_L + (i / (prices.length - 1)) * chartW;
+  const toY = p => PAD_T + chartH - ((p - minP) / range) * chartH;
+
+  // Grid lines
+  const gridCount = 4;
+  ctx.strokeStyle = '#1e1e2e';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= gridCount; i++) {
+    const y = PAD_T + (i / gridCount) * chartH;
+    ctx.beginPath(); ctx.moveTo(PAD_L, y); ctx.lineTo(W - PAD_R, y); ctx.stroke();
+    const price = maxP - (i / gridCount) * range;
+    ctx.fillStyle = '#6b6b8a';
+    ctx.font = '10px -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('$' + price.toLocaleString('en-US', {maximumFractionDigits: 0}), PAD_L - 4, y + 3);
+  }
+
+  // Price line gradient
+  const grad = ctx.createLinearGradient(0, PAD_T, 0, PAD_T + chartH);
+  const lastPrice = prices[prices.length - 1];
+  const firstPrice = prices[0];
+  const isUp = lastPrice >= firstPrice;
+  grad.addColorStop(0, isUp ? 'rgba(0,217,126,0.3)' : 'rgba(255,77,109,0.3)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+  // Fill under line
+  ctx.beginPath();
+  ctx.moveTo(toX(0), H - PAD_B);
+  for (let i = 0; i < prices.length; i++) ctx.lineTo(toX(i), toY(prices[i]));
+  ctx.lineTo(toX(prices.length - 1), H - PAD_B);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Price line
+  ctx.beginPath();
+  ctx.moveTo(toX(0), toY(prices[0]));
+  for (let i = 1; i < prices.length; i++) ctx.lineTo(toX(i), toY(prices[i]));
+  ctx.strokeStyle = isUp ? '#00d97e' : '#ff4d6d';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Time labels (every 15 min)
+  ctx.fillStyle = '#6b6b8a';
+  ctx.font = '10px -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  for (let i = 0; i < times.length; i += 15) {
+    const t = times[i];
+    const label = t.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    ctx.fillText(label, toX(i), H - 6);
+  }
+
+  // Trade markers
+  const completedTrades = trades.filter(t => t.status === 'COMPLETE' || t.status === 'PENDING');
+  completedTrades.forEach(trade => {
+    const tradeTime = new Date(trade.timestamp);
+    // Find nearest candle index
+    let nearestIdx = 0;
+    let minDiff = Infinity;
+    times.forEach((t, i) => {
+      const diff = Math.abs(t - tradeTime);
+      if (diff < minDiff) { minDiff = diff; nearestIdx = i; }
+    });
+
+    const x = toX(nearestIdx);
+    const y = toY(prices[nearestIdx]);
+
+    // Vertical dashed line
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = trade.result === 'WIN'  ? 'rgba(0,217,126,0.4)' :
+                      trade.result === 'LOSS' ? 'rgba(255,77,109,0.4)' :
+                                                'rgba(245,166,35,0.4)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, PAD_T); ctx.lineTo(x, H - PAD_B); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Dot
+    const dotColor = trade.result === 'WIN'  ? '#00d97e' :
+                     trade.result === 'LOSS' ? '#ff4d6d' :
+                                               '#f5a623';
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = dotColor;
+    ctx.fill();
+    ctx.strokeStyle = '#0a0a0f';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Arrow label (▲/▼ + trade #)
+    const arrow = trade.direction === 'UP' ? '▲' : '▼';
+    ctx.fillStyle = dotColor;
+    ctx.font = 'bold 10px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${arrow}#${trade.number}`, x, y - 10);
+  });
+}
+
+async function refreshChart() {
+  try {
+    const res = await fetch('http://localhost:8765/api/btcprice?t=' + Date.now());
+    const data = await res.json();
+    if (data.price) {
+      const priceEl = document.getElementById('chart-price');
+      const oldPrice = parseFloat(priceEl.dataset.price || data.price);
+      priceEl.textContent = '$' + data.price.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+      priceEl.dataset.price = data.price;
+      const chg = data.price - oldPrice;
+      const chgPct = (chg / oldPrice) * 100;
+      const changeEl = document.getElementById('chart-change');
+      if (Math.abs(chg) > 0.01) {
+        changeEl.textContent = `${chg >= 0 ? '+' : ''}${chgPct.toFixed(3)}%`;
+        changeEl.style.color = chg >= 0 ? 'var(--green)' : 'var(--red)';
+      }
+      document.getElementById('chart-updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    }
+    // Combine all trades for markers
+    const allTrades = [...(window._mockTrades || []), ...(window._pmTrades || [])];
+    buildChart(data.candles, allTrades);
+  } catch(e) {
+    console.warn('Chart fetch failed:', e.message);
+  }
+}
+
+// Auto-refresh every 10 seconds
+refresh();
+refreshPolymarket();
+refreshChart();
+setInterval(refresh, 10000);
+setInterval(refreshPolymarket, 10000);
+setInterval(refreshChart, 30000);
+</script>
+</body>
+</html>
